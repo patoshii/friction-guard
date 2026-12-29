@@ -72,9 +72,9 @@
             ],
 
             // siteBan — hard lock on matching sites
-            siteBanLoadDurationMs: 14000,   // how long each bar takes to crawl to its freeze point
-            siteBanFreezeMin: 38,           // lowest % a bar can freeze at
-            siteBanFreezeMax: 91,           // highest % a bar can freeze at
+            siteBanLoadDurationMs: 14000,
+            siteBanFreezeMin: 38,
+            siteBanFreezeMax: 91,
 
             // Video feature eligibility
             videoMinWidthPx: 400
@@ -99,7 +99,7 @@
         // Separate list for hard site ban (no clicks + frozen loading bars)
         var BAN_KEYWORDS = [
             // --- Sites to hard-lock (browse only, no interaction) ---
-            "youtube.com", "youtu.be",
+            "youtube.com", "youtu.be"
             // add more domains/keywords here
         ];
 
@@ -442,7 +442,6 @@
             siteBan: function () {
                 debugLog("siteBan", "Hard lock active — clicks blocked, bars freeze randomly");
 
-                // Full-page click blocker
                 var blocker = document.createElement("div");
                 Object.assign(blocker.style, {
                     position: "fixed", inset: "0", zIndex: "2147483646",
@@ -459,7 +458,6 @@
                 window.addEventListener("pointerdown", swallow, true);
                 window.addEventListener("touchstart", swallow, true);
 
-                // Subtle frozen loading bars on images and videos
                 var applyBar = function (el) {
                     if (el.dataset.siteBanBar) return;
                     el.dataset.siteBanBar = "1";
@@ -515,6 +513,8 @@
         // Normal friction selection (only if TARGET matched)
         if (!matched) return;
 
+        var featureRan = false;
+
         var hasLargeVideo = function () {
             var vids = document.querySelectorAll("video");
             for (var i = 0; i < vids.length; i++) {
@@ -525,6 +525,7 @@
         };
 
         var selectAndRun = function () {
+            if (featureRan) return;
             var large = hasLargeVideo();
             debugLog("selector", "Large video (≥" + CONFIG.videoMinWidthPx + "px): " + large);
             var pool = Object.keys(FEATURES).filter(function (k) {
@@ -535,11 +536,22 @@
             if (!pool.length) return;
             var pick = pool[Math.floor(Math.random() * pool.length)];
             debugLog("selector", "Selected: " + pick);
-            if (features[pick]) { features[pick](); showIndicator(pick); }
+            if (features[pick]) {
+                featureRan = true;
+                features[pick]();
+                showIndicator(pick);
+            }
         };
 
         selectAndRun();
-        setTimeout(function () { if (hasLargeVideo()) { debugLog("selector", "Late video check"); selectAndRun(); } }, 2500);
+        // Late check only if nothing ran yet (e.g. video features were the only options and no video existed)
+        setTimeout(function () {
+            if (featureRan) return;
+            if (hasLargeVideo()) {
+                debugLog("selector", "Late video check");
+                selectAndRun();
+            }
+        }, 2500);
     };
 
     if (document.readyState === "complete") runScript();
